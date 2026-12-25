@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1512">
+  <title>Ballistik</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-apple.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="views.css">
+</head>
+<body>
+  <header>
+    <button id="open-profiles" type="button" class="profile-button" aria-label="Profil auswählen">
+      <strong id="head-name"></strong><span id="head-detail"></span>
+    </button>
+    <button id="open-settings" type="button" class="icon-button" aria-label="Einstellungen">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <div id="error" class="notice bad" role="alert" hidden></div>
+
+    <section id="view-shot" class="view">
+      <button id="example-hint" type="button" class="notice" hidden>Du rechnest mit einem Beispiel. Tippe hier und richte deine Waffe in fünf Schritten ein.</button>
+      <div id="solution" aria-live="polite"></div>
+      <div class="shot-inputs">
+        <div class="card distance">
+          <div class="field-head"><label for="c-distance">Entfernung</label><span class="hint">schräg gemessen</span></div>
+          <div class="stepper">
+            <button type="button" data-step="distance" data-by="-10" aria-label="10 m weniger">−</button>
+            <div class="big-field"><input id="c-distance" data-bind="conditions.distance" type="number" inputmode="decimal" min="1" max="3000" step="any"><span>m</span></div>
+            <button type="button" data-step="distance" data-by="10" aria-label="10 m mehr">+</button>
+          </div>
+          <input id="distance-slider" data-bind="conditions.distance" type="range" min="0" step="10" aria-label="Entfernung einstellen">
+          <div class="slider-ends hint"><span>0 m</span><span id="slider-max"></span></div>
+          <button id="distance-undo" type="button" class="notice changed" hidden></button>
+        </div>
+        <div id="shot-warnings"></div>
+        <button id="check-status" type="button" class="notice" hidden></button>
+
+        <div class="card simple">
+          <div class="field-head"><label for="simple-angle">Schusswinkel</label><span class="hint">bergab −</span></div>
+          <div class="stepper">
+            <button type="button" data-step="lookAngleDeg" data-by="-1" aria-label="1 Grad weniger">−</button>
+            <div class="big-field"><input id="simple-angle" data-bind="conditions.lookAngleDeg" type="number" min="-80" max="80" step="any"><span>°</span></div>
+            <button type="button" data-step="lookAngleDeg" data-by="1" aria-label="1 Grad mehr">+</button>
+          </div>
+          <button type="button" data-measure-angle>Mit der Kamera messen</button>
+        </div>
+
+        <div class="card wind expert">
+          <svg id="wind-dial" viewBox="-110 -110 220 220" role="slider" tabindex="0" aria-label="Windrichtung" aria-valuemin="0" aria-valuemax="359"></svg>
+          <div class="wind-side">
+            <div class="field-head"><label for="c-wind">Wind</label><span id="wind-from" class="hint"></span></div>
+            <div class="stepper">
+              <button type="button" data-step="windSpeed" data-by="-0.5" aria-label="Weniger Wind">−</button>
+              <div class="big-field"><input id="c-wind" data-bind="conditions.windSpeed" data-wind type="number" inputmode="decimal" min="0" max="150" step="any"><span data-wind-label></span></div>
+              <button type="button" data-step="windSpeed" data-by="0.5" aria-label="Mehr Wind">+</button>
+            </div>
+            <p id="wind-hint" class="hint"></p>
+          </div>
+        </div>
+
+        <div class="card expert">
+          <div class="grid">
+            <label>Schusswinkel <span>° (bergab −)</span><input data-bind="conditions.lookAngleDeg" type="number" min="-80" max="80" step="any"></label>
+            <label>Schussrichtung <span>° ab Nord</span><input data-bind="conditions.azimuthDeg" data-nullable type="number" inputmode="decimal" min="0" max="360" step="any" placeholder="unbekannt"></label>
+          </div>
+          <button type="button" data-measure-angle>Winkel und Richtung mit der Kamera messen</button>
+        </div>
+
+        <div class="card expert">
+          <div class="field-head"><h2>Luft</h2><span id="air-summary" class="hint"></span></div>
+          <button id="load-weather" type="button">Wetter am Standort holen</button>
+          <div id="weather-result"></div>
+          <div class="grid">
+            <label>Temperatur <span>°C</span><input data-bind="conditions.tempC" type="number" min="-50" max="60" step="any"></label>
+            <label>Luftfeuchte <span>%</span><input data-bind="conditions.humidity" type="number" inputmode="decimal" min="0" max="100" step="any"></label>
+            <label class="wide">Luftdruck
+              <select id="pressure-mode"><option value="profile">Wie beim Einschießen (Profil)</option><option value="pressure">Selbst eingeben oder vom Wetter</option><option value="altitude">Aus der Seehöhe</option></select></label>
+            <label id="pressure-value" class="wide"><b id="pressure-label" class="plain"></b><input data-bind="conditions.pressureValue" type="number" step="any"></label>
+            <label>Pulvertemperatur <span>°C</span><input data-bind="conditions.powderTempC" data-nullable type="number" min="-50" max="70" step="any" placeholder="wie Luft"></label>
+            <label>Breitengrad <span>° für Coriolis</span><input data-bind="conditions.latitudeDeg" data-nullable type="number" min="-90" max="90" step="any" placeholder="aus"></label>
+          </div>
+        </div>
+        <button type="button" class="simple show-all" data-simple-on="false">Alle Funktionen anzeigen</button>
+      </div>
+      <p class="disclaimer">Alle Werte sind Näherungen eines Rechenmodells. Prüfe sie vor der Jagd am Schießstand auf den tatsächlichen Entfernungen.</p>
+    </section>
+
+    <section id="view-path" class="view" hidden>
+      <div class="segments" id="metric-tabs"></div>
+      <div class="card chart-card">
+        <div id="chart-readout" class="chart-readout"></div>
+        <svg id="chart" role="img" tabindex="0"></svg>
+      </div>
+      <div class="card">
+        <div class="grid three">
+          <label>Bis <span>m</span><input data-bind="table.to" type="number" inputmode="decimal" min="50" max="3000" step="any"></label>
+          <label>Schritt <span>m</span><input data-bind="table.step" type="number" inputmode="decimal" min="5" max="500" step="any"></label>
+          <label>Zielzone <span>cm</span><input data-bind="table.zoneCm" type="number" inputmode="decimal" min="2" max="200" step="any"></label>
+        </div>
+      </div>
+      <div id="reach" class="card reach"></div>
+      <div class="card">
+        <h2>Trefferwahrscheinlichkeit</h2>
+        <p class="hint">Wie genau kennst du die Bedingungen? Streukreis und V0-Streuung kommen aus dem Profil.</p>
+        <div class="grid">
+          <label>Entfernung <span>± m</span><input data-bind="errors.rangeM" type="number" inputmode="decimal" min="0" max="200" step="any"></label>
+          <label>Wind <span>± <span data-wind-label></span></span><input data-bind="errors.windMs" data-wind type="number" inputmode="decimal" min="0" max="50" step="any"></label>
+        </div>
+        <p id="hit-summary"></p>
+      </div>
+      <p class="hint table-hint">Seitlich schieben für Energie, Tempo, Flugzeit und Trefferquote.</p>
+      <div class="table-wrap"><table id="trajectory-table"></table></div>
+      <div class="buttons">
+        <button id="share-card" type="button">Schusskarte als Bild</button>
+        <button id="share-csv" type="button">Tabelle als CSV</button>
+      </div>
+    </section>
+
+    <section id="view-reticle" class="view" hidden>
+      <div id="reticle"></div>
+      <p id="reticle-caption" class="caption"></p>
+      <div class="card">
+        <label class="check"><input data-bind="reticle.dialed" type="checkbox"> Höhe am Turm eingestellt, nur Wind halten</label>
+        <label id="reticle-mag-wrap">Eingestellte Vergrößerung <span>fach</span><input data-bind="reticle.mag" type="number" inputmode="decimal" min="1" max="80" step="any"></label>
+      </div>
+      <div class="card">
+        <h2>Bewegtes Ziel</h2>
+        <div class="grid">
+          <label>Geschwindigkeit <span data-wind-label></span><input data-bind="reticle.targetSpeed" data-wind type="number" inputmode="decimal" min="0" max="150" step="any"></label>
+          <label>zieht nach<select data-bind="reticle.targetDirection"><option value="right">rechts</option><option value="left">links</option></select></label>
+        </div>
+        <p id="lead" class="hint"></p>
+      </div>
+      <div class="card">
+        <h2>Entfernung schätzen</h2>
+        <div class="grid">
+          <label>Zielgröße <span>cm</span><input data-bind="reticle.rangingCm" type="number" inputmode="decimal" min="1" max="1000" step="any"></label>
+          <label>im Absehen <span data-angle-label></span><input data-bind="reticle.rangingMarks" data-nullable type="number" inputmode="decimal" min="0.05" max="200" step="any"></label>
+        </div>
+        <p id="ranging-result" class="hint"></p>
+        <button id="ranging-apply" type="button" hidden></button>
+      </div>
+      <p class="disclaimer">Generische Absehen, keine Herstellerzeichnung. Prüfe die Teilung deines Glases.</p>
+    </section>
+
+    <section id="view-range" class="view" hidden>
+      <div class="card">
+        <h2>Trefferbild</h2>
+        <p class="hint">Tippe deine Treffer auf die Scheibe. Halten und ziehen setzt sie genau.</p>
+        <div class="grid">
+          <label>Entfernung <span>m</span><input data-bind="target.distance" type="number" inputmode="decimal" min="5" max="2000" step="any"></label>
+          <label>Ausschnitt<select id="target-size"><option value="10">10 cm</option><option value="20">20 cm</option><option value="40">40 cm</option><option value="80">80 cm</option></select></label>
+        </div>
+        <label class="check"><input data-bind="target.dialed" type="checkbox"> Turm war auf diese Entfernung eingestellt</label>
+        <svg id="target" role="img" aria-label="Scheibe für das Trefferbild"></svg>
+        <div id="target-result"></div>
+        <div class="buttons">
+          <button id="target-undo" type="button">Letzten entfernen</button>
+          <button id="target-clear" type="button">Leeren</button>
+          <button id="target-save" type="button">Ins Schießbuch</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Abgleich auf Distanz</h2>
+        <p class="hint">Weit schießen, die tatsächlich nötige Höhenkorrektur eintragen. Die App passt die V0 an (bis etwa 500 m sinnvoll) oder den BC (weiter weg). Es gelten Wind, Winkel und Luft vom Schuss-Bildschirm.</p>
+        <div class="grid">
+          <label>Entfernung <span>m</span><input data-bind="truing.distance" type="number" inputmode="decimal" min="50" max="3000" step="any"></label>
+          <label>Höhe <span data-angle-label></span><input data-bind="truing.measured" data-nullable type="number" step="any"></label>
+          <label>Anpassen<select data-bind="truing.key"><option value="v0">V0</option><option value="bc">BC</option></select></label>
+          <button id="truing-run" type="button" class="primary align-end">Berechnen</button>
+        </div>
+        <div id="truing-result"></div>
+      </div>
+
+      <div class="card">
+        <h2>Pulvertemperatur</h2>
+        <p class="hint">V0 derselben Munition bei zwei Temperaturen, etwa Sommer und Winter.</p>
+        <div class="grid">
+          <label>V0 warm <span>m/s</span><input data-bind="sens.v1" data-nullable type="number" inputmode="decimal" min="100" max="1500" step="any"></label>
+          <label>bei <span>°C</span><input data-bind="sens.t1" data-nullable type="number" step="any"></label>
+          <label>V0 kalt <span>m/s</span><input data-bind="sens.v2" data-nullable type="number" inputmode="decimal" min="100" max="1500" step="any"></label>
+          <label>bei <span>°C</span><input data-bind="sens.t2" data-nullable type="number" step="any"></label>
+        </div>
+        <button id="sens-run" type="button">Sensitivität berechnen</button>
+        <div id="sens-result"></div>
+      </div>
+
+      <div class="card">
+        <h2>Schießbuch</h2>
+        <div id="log"></div>
+      </div>
+    </section>
+
+    <section id="view-profiles" class="view" hidden>
+      <div id="profile-list" class="profile-list"></div>
+      <div class="buttons">
+        <button id="p-setup" type="button" data-leaves-form class="primary">Neue Waffe Schritt für Schritt einrichten</button>
+      </div>
+      <div class="buttons">
+        <button id="p-library" type="button" data-leaves-form>Aus Munitionsliste</button>
+        <button id="p-new" type="button" data-leaves-form>Leeres Profil</button>
+      </div>
+      <div id="backup-hint" class="card" hidden>
+        <p id="backup-text"></p>
+        <button id="backup-now" type="button" data-leaves-form>Jetzt alles sichern</button>
+      </div>
+      <div id="check-card" class="card">
+        <div class="field-head"><h2>Am Stand prüfen</h2><span id="check-state" class="hint"></span></div>
+        <p id="check-hint" class="hint"></p>
+        <div class="grid">
+          <label>Geschossen auf <span>m</span><input id="check-distance" type="number" inputmode="decimal" min="10" max="2000" step="any"></label>
+          <label>Treffer liegen dort <span>cm hoch</span><input id="check-height" type="number" step="any"></label>
+        </div>
+        <button id="check-run" type="button" data-leaves-form>Vergleichen</button>
+        <div id="check-result"></div>
+        <p class="hint">Tief wird negativ eingetragen. Änderst du später Waffen- oder Munitionswerte, musst du neu prüfen. Den Klickwert prüfst du gesondert, indem du zehn Klicks drehst und nachschießt.</p>
+      </div>
+      <form id="profile-form"></form>
+      <div class="buttons">
+        <button id="p-export" type="button" data-leaves-form>Dieses Profil exportieren</button>
+        <button id="p-import" type="button" data-leaves-form>Profil aus Datei laden</button>
+      </div>
+      <input id="p-import-file" type="file" hidden>
+      <div class="buttons">
+        <button id="p-copy" type="button" data-leaves-form>Profil kopieren</button>
+        <button id="p-delete" type="button" class="danger">Profil löschen</button>
+      </div>
+      <div id="save-bar" class="card"><p id="save-note" role="status"></p><button id="p-discard" type="button">Verwerfen</button><button id="p-save" type="button" class="primary">Speichern</button></div>
+    </section>
+  </main>
+
+  <nav aria-label="Bereiche">
+    <a href="#shot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>Schuss</a>
+    <a href="#path" class="expert"><svg viewBox="0 0 24 24"><path d="M3 18C8 5 15 5 21 15M3 21h18"/></svg>Flugbahn</a>
+    <a href="#reticle" class="expert"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M10 15h4M10 18h4"/></svg>Absehen</a>
+    <a href="#range" class="expert"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Stand</a>
+    <a href="#profiles"><svg viewBox="0 0 24 24"><path d="M8 21V9c0-4 2-6 4-7 2 1 4 3 4 7v12zM8 17h8"/></svg>Profile</a>
+  </nav>
+
+  <dialog id="settings">
+    <div class="field-head"><h2>Einstellungen</h2><button type="button" class="icon-button" data-close aria-label="Schließen">✕</button></div>
+    <button type="button" class="expert" data-simple-on="true">Zur einfachen Ansicht</button>
+    <button type="button" class="simple" data-simple-on="false">Alle Funktionen anzeigen</button>
+    <p class="hint expert">Nur Höhe, Entfernung und Schusswinkel, ohne Wind.</p>
+    <label>Darstellung<select data-bind="settings.theme"><option value="auto">Wie das Gerät</option><option value="day">Tag</option><option value="night">Nacht</option><option value="red">Rotlicht</option></select></label>
+    <label>Wind in<select data-bind="settings.windUnit"><option value="ms">m/s</option><option value="kmh">km/h</option></select></label>
+    <label>Waffen- und Geschossdaten in<select data-bind="settings.loadUnits"><option value="metric">mm, m/s</option><option value="imperial">Zoll, fps</option></select></label>
+    <label class="check"><input data-bind="settings.keepAwake" type="checkbox"> Bildschirm eingeschaltet lassen</label>
+    <p id="offline-state" class="hint">Offline bereit: Die App läuft auch ohne Empfang.</p>
+    <h3>Sicherung</h3>
+    <p class="hint">Alle Profile, das Schießbuch und die Einstellungen in einer Datei. Einspielen ersetzt den aktuellen Stand. Einzelne Profile lädst du unter „Profile“ dazu.</p>
+    <div class="buttons">
+      <button id="backup-save" type="button">Sichern</button>
+      <button id="backup-load" type="button">Einspielen</button>
+    </div>
+    <input id="backup-file" type="file" hidden>
+    <p class="hint">Alle Daten bleiben am Gerät. Nur „Wetter am Standort holen“ sendet den auf etwa 1 km gerundeten Standort an open-meteo.com.</p>
+  </dialog>
+
+  <dialog id="picker">
+    <form id="picker-form">
+      <h2>Welches Profil?</h2>
+      <p class="hint">Länger drücken zeigt alle Werte.</p>
+      <div id="picker-list"></div>
+      <button id="picker-new" type="button">Nicht dabei? Neues Profil hinzufügen</button>
+      <div class="buttons"><button type="button" data-close>Abbrechen</button><button type="submit" class="primary">OK</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="profile-info">
+    <div class="field-head"><h2 id="info-title"></h2><button type="button" class="icon-button" data-close aria-label="Schließen">✕</button></div>
+    <dl id="info-body" class="preview"></dl>
+  </dialog>
+
+  <dialog id="library">
+    <div class="field-head"><h2>Munitionsliste</h2><button type="button" class="icon-button" data-close aria-label="Schließen">✕</button></div>
+    <input id="library-search" type="search" placeholder="Kaliber, Hersteller oder Geschoss" aria-label="Munition suchen">
+    <p class="hint">Herstellerangaben. Die V0 aus deinem Lauf weicht ab, also später messen oder abgleichen.</p>
+    <label id="library-keep-wrap" class="check"><input id="library-keep" type="checkbox" checked> <span id="library-keep-text" class="plain-text"></span></label>
+    <div id="library-list"></div>
+  </dialog>
+
+  <dialog id="setup">
+    <form id="setup-form">
+      <p id="setup-progress" class="hint"></p>
+      <h2 id="setup-title"></h2>
+      <div id="setup-body"></div>
+      <div class="buttons"><button id="setup-back" type="button"></button><button id="setup-next" type="submit" class="primary"></button></div>
+    </form>
+  </dialog>
+
+  <dialog id="rifles">
+    <div class="field-head"><h2>Waffenliste</h2><button type="button" class="icon-button" data-close aria-label="Schließen">✕</button></div>
+    <input id="rifle-search" type="search" placeholder="Hersteller oder Modell" aria-label="Waffe suchen">
+    <p id="rifle-hint" class="hint"></p>
+    <div id="rifle-list"></div>
+  </dialog>
+
+  <datalist id="calibers"></datalist>
+  <div id="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
